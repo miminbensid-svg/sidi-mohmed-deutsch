@@ -1,0 +1,216 @@
+// المحرّكات المجانية: لا تحتاج أي مفتاح ولا أي دفع.
+//  - الترجمة: Google ML Kit على الهاتف (مجانية، وتعمل بدون إنترنت بعد تحميل اللغتين).
+//  - التصحيح: LanguageTool (خدمة عامة مجانية، تحتاج إنترنت).
+//  - النطق بالحروف العربية: قواعد مكتوبة داخل التطبيق (تقريبي).
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:google_mlkit_translation/google_mlkit_translation.dart';
+import 'package:http/http.dart' as http;
+
+import 'services.dart';
+
+// ======================= الترجمة على الهاتف =======================
+class FreeTranslate {
+  static final _models = OnDeviceTranslatorModelManager();
+  static final Map<String, OnDeviceTranslator> _cache = {};
+  static const _langs = [TranslateLanguage.english, TranslateLanguage.arabic, TranslateLanguage.german];
+
+  /// هل اللغتان محمّلتان على الهاتف؟
+  static Future<bool> ready() async {
+    for (final l in _langs) {
+      if (!await _models.isModelDownloaded(l.bcpCode)) return false;
+    }
+    return true;
+  }
+
+  /// تحميل اللغات مرة واحدة (يحتاج إنترنت أول مرة فقط، حوالي 30 م.ب لكل لغة).
+  static Future<void> download() async {
+    for (final l in _langs) {
+      if (!await _models.isModelDownloaded(l.bcpCode)) {
+        await _models.downloadModel(l.bcpCode, isWifiRequired: false);
+      }
+    }
+  }
+
+  static Future<String> translate(String text, {required bool arToDe}) async {
+    try {
+      await download();
+    } catch (_) {
+      throw AiError('أول مرة فقط: يحتاج التطبيق إنترنت لتحميل لغتي الترجمة. بعدها تعمل الترجمة بدون إنترنت.');
+    }
+    final key = arToDe ? 'ar-de' : 'de-ar';
+    final t = _cache[key] ??= OnDeviceTranslator(
+      sourceLanguage: arToDe ? TranslateLanguage.arabic : TranslateLanguage.german,
+      targetLanguage: arToDe ? TranslateLanguage.german : TranslateLanguage.arabic,
+    );
+    return t.translateText(text);
+  }
+}
+
+// ======================= التصحيح بـ LanguageTool =======================
+class LtMatch {
+  LtMatch(this.offset, this.length, this.original, this.message, this.replacement);
+  final int offset, length;
+  final String original, message;
+  final String? replacement;
+}
+
+class FreeCheck {
+  /// lang: 'de-DE' للألمانية أو 'ar' للعربية
+  static Future<List<LtMatch>> check(String text, String lang) async {
+    http.Response res;
+    try {
+      res = await http.post(
+        Uri.parse('https://api.languagetool.org/v2/check'),
+        body: {'text': text, 'language': lang, 'motherTongue': 'ar'},
+      ).timeout(const Duration(seconds: 20));
+    } catch (_) {
+      return []; // بدون إنترنت: نتجاوز التصحيح بصمت
+    }
+    if (res.statusCode != 200) return [];
+    final body = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    final out = <LtMatch>[];
+    for (final m in (body['matches'] as List? ?? [])) {
+      final off = m['offset'] as int;
+      final len = m['length'] as int;
+      final reps = (m['replacements'] as List? ?? []);
+      out.add(LtMatch(
+        off,
+        len,
+        off + len <= text.length ? text.substring(off, off + len) : '',
+        '${m['message'] ?? ''}',
+        reps.isNotEmpty ? '${reps.first['value']}' : null,
+      ));
+    }
+    return out;
+  }
+
+  /// يطبّق أول اقتراح لكل خطأ، من آخر النص إلى أوله.
+  static String apply(String text, List<LtMatch> matches) {
+    var t = text;
+    final sorted = [...matches]..sort((a, b) => b.offset.compareTo(a.offset));
+    for (final m in sorted) {
+      if (m.replacement == null || m.offset + m.length > t.length) continue;
+      t = t.replaceRange(m.offset, m.offset + m.length, m.replacement!);
+    }
+    return t;
+  }
+}
+
+// ======================= النطق الألماني بالحروف العربية =======================
+class Translit {
+  static final _wordRe = RegExp(r'^([^A-Za-zÄÖÜäöüß]*)([A-Za-zÄÖÜäöüß]+)([^A-Za-zÄÖÜäöüß]*)$');
+
+  static String sentence(String s) => s.trim().split(RegExp(r'\s+')).map(word).join(' ');
+
+  static String word(String w) {
+    final m = _wordRe.firstMatch(w);
+    if (m == null) return w;
+    return _punct(m[1]!) + _convert(m[2]!.toLowerCase()) + _punct(m[3]!);
+  }
+
+  static String _punct(String s) => s.replaceAll(',', '،').replaceAll('?', '؟').replaceAll(';', '؛');
+
+  static bool _isV(String c) => c.isNotEmpty && 'aeiouäöüy'.contains(c);
+
+  static String _convert(String w) {
+    final b = StringBuffer();
+    var i = 0;
+    String at(int k) => (k >= 0 && k < w.length) ? w[k] : '';
+    bool has(String p) => w.startsWith(p, i);
+
+    while (i < w.length) {
+      final first = i == 0;
+      final rest = w.length - i;
+
+      // نهايات خاصة
+      if (!first && rest == 2 && has('ig')) { b.write('يش'); i += 2; continue; }
+      if (!first && rest == 2 && has('er')) { b.write('َر'); i += 2; continue; }
+      if (has('tion')) { b.write('تْسيون'); i += 4; continue; }
+
+      // أصوات مركّبة
+      if (has('ei') || has('ai') || has('ey')) { b.write(first ? 'آي' : 'اي'); i += 2; continue; }
+      if (has('eu') || has('äu')) { b.write(first ? 'أوي' : 'وي'); i += 2; continue; }
+      if (has('au')) { b.write(first ? 'آو' : 'او'); i += 2; continue; }
+      if (has('ie')) { b.write(first ? 'إي' : 'ي'); i += 2; if (at(i) == 'h') i++; continue; }
+
+      final c = w[i];
+      if (_isV(c)) {
+        final long = at(i + 1) == c || at(i + 1) == 'h';
+        String s;
+        switch (c) {
+          case 'a':
+            s = first ? 'آ' : 'ا';
+            break;
+          case 'e':
+            s = first ? 'إِ' : (i == w.length - 1 ? 'ه' : (long ? 'ي' : 'ِ'));
+            break;
+          case 'ä':
+          case 'i':
+            s = first ? 'إِ' : (long ? 'ي' : 'ِ');
+            break;
+          case 'o':
+          case 'ö':
+          case 'u':
+            s = first ? 'أو' : 'و';
+            break;
+          default: // ü, y
+            s = first ? 'إي' : 'ي';
+        }
+        b.write(s);
+        i += long ? 2 : 1;
+        continue;
+      }
+
+      // حروف ساكنة مركّبة
+      if (has('tsch')) { b.write('تْش'); i += 4; continue; }
+      if (has('sch')) { b.write('ش'); i += 3; continue; }
+      if (first && has('sp')) { b.write('شْب'); i += 2; continue; }
+      if (first && has('st')) { b.write('شْت'); i += 2; continue; }
+      if (has('chs')) { b.write('كْس'); i += 3; continue; }
+      if (has('ch')) {
+        final p = at(i - 1);
+        b.write((p == 'a' || p == 'o' || p == 'u') ? 'خ' : 'ش');
+        i += 2;
+        continue;
+      }
+      if (has('ck')) { b.write('ك'); i += 2; continue; }
+      if (has('ph')) { b.write('ف'); i += 2; continue; }
+      if (has('pf')) { b.write('بْف'); i += 2; continue; }
+      if (has('qu')) { b.write('كْف'); i += 2; continue; }
+      if (has('ng')) { b.write('نْغ'); i += 2; continue; }
+      if (has('nk')) { b.write('نْك'); i += 2; continue; }
+      if (has('tz')) { b.write('تْس'); i += 2; continue; }
+      if (has('th')) { b.write('ت'); i += 2; continue; }
+      if (has('ss')) { b.write('س'); i += 2; continue; }
+
+      // حرف مكرّر: يُكتب مرة واحدة
+      if (at(i + 1) == c && !_isV(c)) { i++; continue; }
+
+      final last = i == w.length - 1;
+      switch (c) {
+        case 'b': b.write(last ? 'ب' : 'ب'); break;
+        case 'd': b.write(last ? 'ت' : 'د'); break;
+        case 'g': b.write(last ? 'ك' : 'غ'); break;
+        case 'h': if (!_isV(at(i - 1))) b.write('ه'); break;
+        case 's': b.write(((first || _isV(at(i - 1))) && _isV(at(i + 1))) ? 'ز' : 'س'); break;
+        case 'ß': b.write('س'); break;
+        case 'z': b.write('تْس'); break;
+        case 'x': b.write('كْس'); break;
+        case 'j': b.write('ي'); break;
+        case 'v': case 'w': case 'f': b.write('ف'); break;
+        case 'c': case 'k': b.write('ك'); break;
+        case 'p': b.write('ب'); break;
+        case 't': b.write('ت'); break;
+        case 'l': b.write('ل'); break;
+        case 'm': b.write('م'); break;
+        case 'n': b.write('ن'); break;
+        case 'r': b.write('ر'); break;
+        default: b.write(c);
+      }
+      i++;
+    }
+    return b.toString();
+  }
+}
