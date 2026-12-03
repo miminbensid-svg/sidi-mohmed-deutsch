@@ -24,7 +24,7 @@ class FreeEngine {
     }
 
     // 3) الترجمة على الهاتف
-    final translation = await FreeTranslate.translate(corrected, arToDe: arToDe);
+    final translation = await FreeTranslate.translate(arToDe ? text : corrected, arToDe: arToDe);
     final german = arToDe ? translation : corrected;
 
     // 4) النطق والأفعال

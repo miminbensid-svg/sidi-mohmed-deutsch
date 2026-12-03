@@ -57,8 +57,8 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
       });
     } on AiError catch (e) {
       setState(() => error = e.message);
-    } catch (_) {
-      setState(() => error = 'تعذّرت الترجمة. تأكّد من تحميل لغتي الترجمة (الإعدادات) ثم أعد المحاولة.');
+    } catch (e) {
+      setState(() => error = 'تعذّرت الترجمة. أعد المحاولة.\n(تفاصيل: $e)');
     } finally {
       if (mounted) setState(() => busy = false);
     }

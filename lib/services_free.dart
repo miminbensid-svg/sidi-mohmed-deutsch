@@ -14,7 +14,8 @@ import 'services.dart';
 class FreeTranslate {
   static final _models = OnDeviceTranslatorModelManager();
   static final Map<String, OnDeviceTranslator> _cache = {};
-  static const _langs = [TranslateLanguage.english, TranslateLanguage.arabic, TranslateLanguage.german];
+  // الإنجليزية مدمجة في ML Kit، لذلك نحمّل العربية والألمانية فقط.
+  static const _langs = [TranslateLanguage.arabic, TranslateLanguage.german];
 
   /// هل اللغتان محمّلتان على الهاتف؟
   static Future<bool> ready() async {
@@ -33,18 +34,46 @@ class FreeTranslate {
     }
   }
 
+  static String lastError = '';
+
+  /// يحاول الترجمة على الهاتف أولاً، وإذا فشلت يستعمل خدمة MyMemory المجانية عبر الإنترنت.
   static Future<String> translate(String text, {required bool arToDe}) async {
     try {
-      await download();
-    } catch (_) {
-      throw AiError('أول مرة فقط: يحتاج التطبيق إنترنت لتحميل لغتي الترجمة. بعدها تعمل الترجمة بدون إنترنت.');
+      await download().timeout(const Duration(minutes: 3));
+      final key = arToDe ? 'ar-de' : 'de-ar';
+      final t = _cache[key] ??= OnDeviceTranslator(
+        sourceLanguage: arToDe ? TranslateLanguage.arabic : TranslateLanguage.german,
+        targetLanguage: arToDe ? TranslateLanguage.german : TranslateLanguage.arabic,
+      );
+      final out = await t.translateText(text).timeout(const Duration(seconds: 30));
+      if (out.trim().isNotEmpty) return out;
+      lastError = 'ML Kit: empty result';
+    } catch (e) {
+      lastError = 'ML Kit: $e';
     }
-    final key = arToDe ? 'ar-de' : 'de-ar';
-    final t = _cache[key] ??= OnDeviceTranslator(
-      sourceLanguage: arToDe ? TranslateLanguage.arabic : TranslateLanguage.german,
-      targetLanguage: arToDe ? TranslateLanguage.german : TranslateLanguage.arabic,
-    );
-    return t.translateText(text);
+    return _online(text, arToDe: arToDe);
+  }
+
+  /// ترجمة مجانية عبر الإنترنت (MyMemory) عندما لا تعمل الترجمة على الهاتف.
+  static Future<String> _online(String text, {required bool arToDe}) async {
+    try {
+      final uri = Uri.https('api.mymemory.translated.net', '/get', {
+        'q': text,
+        'langpair': arToDe ? 'ar|de' : 'de|ar',
+      });
+      final res = await http.get(uri).timeout(const Duration(seconds: 20));
+      if (res.statusCode == 200) {
+        final body = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+        final t = '${(body['responseData'] as Map?)?['translatedText'] ?? ''}'.trim();
+        if (t.isNotEmpty && !t.toUpperCase().contains('MYMEMORY WARNING')) return t;
+        lastError += ' | MyMemory: ${body['responseDetails'] ?? 'empty'}';
+      } else {
+        lastError += ' | MyMemory HTTP ${res.statusCode}';
+      }
+    } catch (e) {
+      lastError += ' | MyMemory: $e';
+    }
+    throw AiError('تعذّرت الترجمة. تأكّد من الاتصال بالإنترنت ثم أعد المحاولة.\n(تفاصيل: $lastError)');
   }
 }
 

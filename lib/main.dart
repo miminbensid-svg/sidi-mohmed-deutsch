@@ -285,8 +285,8 @@ class _LangDownloadCardState extends State<LangDownloadCard> {
     try {
       await FreeTranslate.download();
       if (mounted) setState(() => ready = true);
-    } catch (_) {
-      if (mounted) toast(context, 'تعذّر التحميل. تأكّد من الاتصال بالإنترنت وأعد المحاولة.');
+    } catch (e) {
+      if (mounted) toast(context, 'تعذّر التحميل: $e');
     } finally {
       if (mounted) setState(() => busy = false);
     }
