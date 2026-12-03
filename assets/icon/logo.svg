@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <clipPath id="bubble">
+      <path d="M232 214h560a80 80 0 0 1 80 80v300a80 80 0 0 1-80 80H470l-150 128v-128h-88a80 80 0 0 1-80-80V294a80 80 0 0 1 80-80z"/>
+    </clipPath>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1B2B50"/>
+      <stop offset="1" stop-color="#14213D"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="224" fill="url(#bg)"/>
+  <!-- فقاعة كلام بألوان علم ألمانيا -->
+  <g clip-path="url(#bubble)">
+    <rect x="150" y="214" width="724" height="157" fill="#000000"/>
+    <rect x="150" y="371" width="724" height="157" fill="#DD0000"/>
+    <rect x="150" y="528" width="724" height="300" fill="#FFCE00"/>
+  </g>
+  <path d="M232 214h560a80 80 0 0 1 80 80v300a80 80 0 0 1-80 80H470l-150 128v-128h-88a80 80 0 0 1-80-80V294a80 80 0 0 1 80-80z" fill="none" stroke="#FFFFFF" stroke-width="22" stroke-linejoin="round"/>
+  <!-- اسم التطبيق -->
+  <text x="512" y="905" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-weight="700" font-size="92" fill="#FFFFFF" letter-spacing="2">DEUTSCH</text>
+</svg>
