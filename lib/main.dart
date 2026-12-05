@@ -7,6 +7,7 @@ import 'screens_translate.dart';
 import 'screens_vocab.dart';
 import 'services.dart';
 import 'services_free.dart';
+import 'screen_center.dart';
 import 'widgets.dart';
 
 Future<void> main() async {
@@ -138,6 +139,7 @@ class HomeScreen extends StatelessWidget {
                 ],
               ),
               TipBox('نصيحة اليوم: ${tip[0]}', tip[1]),
+              const CenterCard(),
             ],
           );
         },
