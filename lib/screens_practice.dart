@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'data.dart';
 import 'data_free.dart';
@@ -455,7 +458,7 @@ class _WritingScreenState extends State<WritingScreen> {
   }
 }
 
-// ======================= القواعد =======================
+// ======================= القواعد من A1 إلى B2 =======================
 class GrammarScreen extends StatefulWidget {
   const GrammarScreen({super.key});
   @override
@@ -463,79 +466,126 @@ class GrammarScreen extends StatefulWidget {
 }
 
 class _GrammarScreenState extends State<GrammarScreen> {
+  static List<Map<String, dynamic>>? _cache;
+  List<Map<String, dynamic>>? data = _cache;
+  String lvl = 'A1';
   int n = 1;
+  static const levels = ['A1', 'A2', 'B1', 'B2'];
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: AppState.i,
-        builder: (context, _) {
-          final l = lessons[n - 1];
-          return AppPage(
-            title: 'القواعد Grammatik',
-            actions: [
-              Padding(
-                padding: const EdgeInsets.only(left: 12),
-                child: Chip(label: Text('${AppState.i.points} نقطة'), backgroundColor: C.tipBg(context)),
-              ),
-            ],
-            children: [
-              const Muted('اختر الدرس'),
-              Row(children: [
-                for (var i = 1; i <= lessons.length; i++)
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 3),
-                      child: ChoiceChip(
-                        showCheckmark: false,
-                        label: Text('$i', style: const TextStyle(fontWeight: FontWeight.w700)),
-                        selected: n == i,
-                        selectedColor: C.amber,
-                        onSelected: (_) => setState(() => n = i),
-                      ),
-                    ),
-                  ),
-              ]),
-              HeroCard(children: [
-                Text('الدرس $n', style: const TextStyle(color: C.amber, fontWeight: FontWeight.w600, fontSize: 13)),
-                Text(l.title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-                De(l.titleDe, size: 14, bold: false, color: const Color(0xFFC9D2E8)),
-              ]),
-              AppCard(children: [
-                const Text('ملخص الشرح', style: TextStyle(fontWeight: FontWeight.w700)),
-                for (final s in l.summary) Text('• $s', style: const TextStyle(fontSize: 15, height: 1.6)),
-              ]),
-              AppCard(children: [
-                const Text('أمثلة من المحادثات اليومية', style: TextStyle(fontWeight: FontWeight.w700)),
-                const SpeedPills(),
-                for (final e in l.examples) ExampleRow(e.de, e.ar, e.pron),
-              ]),
-              Text('تمارين الدرس $n', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-              Muted(n == 1 ? 'التمارين تعتمد على هذا الدرس فقط.' : 'تمارين هذا الدرس تجمع عناصر الدروس من 1 إلى $n:'),
-              Wrap(spacing: 6, runSpacing: 6, children: [
-                for (var i = 0; i < n; i++)
-                  Chip(label: Text('✓ د${i + 1} ${lessonNames[i]}', style: const TextStyle(fontSize: 12, color: C.green)), backgroundColor: C.okBg(context)),
-              ]),
-              for (var k = 0; k < l.exercises.length; k++) _exercise(context, l.exercises[k], '$n-$k', k),
-            ],
-          );
-        },
-      );
+  void initState() {
+    super.initState();
+    if (data == null) {
+      rootBundle.loadString('assets/grammar.json').then((s) {
+        final list = (jsonDecode(s) as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        _cache = list;
+        if (mounted) setState(() => data = list);
+      });
+    }
+  }
 
-  Widget _exercise(BuildContext c, GEx x, String key, int k) {
+  Map<String, dynamic> lesson(int k) => data!.firstWhere((l) => l['n'] == k);
+
+  void open(int k) => setState(() {
+        n = k;
+        lvl = '${lesson(k)['lvl']}';
+      });
+
+  @override
+  Widget build(BuildContext context) {
+    if (data == null) {
+      return const AppPage(title: 'القواعد Grammatik', children: [Center(child: CircularProgressIndicator())]);
+    }
+    return ListenableBuilder(
+      listenable: AppState.i,
+      builder: (context, _) {
+        final l = lesson(n);
+        final inLevel = data!.where((x) => x['lvl'] == lvl).toList();
+        final ex = (l['x'] as List).cast<Map>();
+        final covered = <int>{for (final x in ex) ...(x['t'] as List).cast<int>()}.toList()..sort();
+        return AppPage(
+          title: 'القواعد Grammatik',
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(left: 12),
+              child: Chip(label: Text('${AppState.i.points} نقطة'), backgroundColor: C.tipBg(context)),
+            ),
+          ],
+          children: [
+            SegmentedButton<String>(
+              segments: [for (final v in levels) ButtonSegment(value: v, label: Text(v))],
+              selected: {lvl},
+              showSelectedIcon: false,
+              onSelectionChanged: (sel) => setState(() {
+                lvl = sel.first;
+                n = data!.firstWhere((x) => x['lvl'] == lvl)['n'] as int;
+              }),
+            ),
+            Muted('${inLevel.length} درساً في المستوى $lvl · المجموع ${data!.length} درساً من A1 إلى B2'),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final x in inLevel)
+                ChoiceChip(
+                  showCheckmark: false,
+                  label: Text('${x['n']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  selected: n == x['n'],
+                  selectedColor: C.amber,
+                  onSelected: (_) => open(x['n'] as int),
+                ),
+            ]),
+            HeroCard(children: [
+              Text('الدرس $n · ${l['lvl']}', style: const TextStyle(color: C.amber, fontWeight: FontWeight.w600, fontSize: 13)),
+              Text('${l['t']}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+              De('${l['d']}', size: 14, bold: false, color: const Color(0xFFC9D2E8)),
+            ]),
+            AppCard(children: [
+              const Text('ملخص الشرح', style: TextStyle(fontWeight: FontWeight.w700)),
+              for (final s in (l['s'] as List)) Text('• $s', style: const TextStyle(fontSize: 15, height: 1.6)),
+            ]),
+            AppCard(children: [
+              const Text('أمثلة من الحياة اليومية', style: TextStyle(fontWeight: FontWeight.w700)),
+              const SpeedPills(),
+              for (final e in (l['e'] as List)) ExampleRow('${e['de']}', '${e['ar']}', '${e['pr']}'),
+            ]),
+            Text('تمارين الدرس $n', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            Muted(covered.length == 1 ? 'التمارين تعتمد على هذا الدرس.' : 'هذه التمارين تجمع هذا الدرس مع دروس سابقة. اضغط على أي درس لمراجعته:'),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final k in covered)
+                ActionChip(
+                  label: Text('د$k ${lesson(k)['t']}', style: TextStyle(fontSize: 12, color: k == n ? C.navy : C.green)),
+                  backgroundColor: k == n ? C.amber : C.okBg(context),
+                  onPressed: () => open(k),
+                ),
+            ]),
+            for (var k = 0; k < ex.length; k++) _exercise(context, ex[k], 'g2-$n-$k', k),
+            Row(children: [
+              if (n > 1) Expanded(child: BigButton('الدرس السابق', outline: true, onPressed: () => open(n - 1))),
+              if (n > 1 && n < data!.length) const SizedBox(width: 10),
+              if (n < data!.length) Expanded(child: BigButton('الدرس التالي', onPressed: () => open(n + 1))),
+            ]),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _exercise(BuildContext c, Map x, String key, int k) {
     final a = AppState.i.grammarAnswer(key);
+    final right = x['a'] as int;
+    final opts = (x['o'] as List).cast<String>();
+    final tags = (x['t'] as List).cast<int>();
     return AppCard(children: [
       Row(children: [
         Expanded(child: Text('التمرين ${k + 1}', style: TextStyle(fontWeight: FontWeight.w700, color: C.muted(c)))),
-        Chip(label: Text(x.tags, style: const TextStyle(fontSize: 12)), backgroundColor: C.blueBg(c)),
+        Chip(label: Text(tags.map((t) => 'د$t').join(' + '), style: const TextStyle(fontSize: 12)), backgroundColor: C.blueBg(c)),
       ]),
-      De(x.q, size: 17),
-      Muted(x.ar),
-      for (var j = 0; j < x.options.length; j++)
+      De('${x['q']}', size: 17),
+      Muted('${x['ar']}'),
+      for (var j = 0; j < opts.length; j++)
         OptionTile(
-          de: x.options[j],
-          state: a == j ? (j == x.answer ? 1 : -1) : 0,
+          de: opts[j],
+          state: a == j ? (j == right ? 1 : -1) : 0,
           onTap: () {
-            if (j == x.answer && a != x.answer) AppState.i.addPoints(10);
+            if (j == right && a != right) AppState.i.addPoints(10);
             AppState.i.setGrammarAnswer(key, j);
           },
         ),
