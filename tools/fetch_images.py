@@ -9,6 +9,9 @@ VOC = json.load(open(os.path.join(ROOT, 'tools', 'vocab.json'), encoding='utf-8'
 PICKS = json.load(open(os.path.join(ROOT, 'tools', 'picks.json'))) if os.path.exists(os.path.join(ROOT, 'tools', 'picks.json')) else {}
 OUT = os.path.join(ROOT, 'assets', 'img'); os.makedirs(OUT, exist_ok=True)
 CRED = os.path.join(OUT, 'credits.json')
+_rp = os.path.join(ROOT, 'tools', 'picks_redo.json'); _rc = os.path.join(ROOT, 'tools', 'cand', 'redo.json')
+REDO_P = json.load(open(_rp)) if os.path.exists(_rp) else {}
+REDO_C = json.load(open(_rc)) if os.path.exists(_rc) else {}
 credits = json.load(open(CRED)) if os.path.exists(CRED) else {}
 s = requests.Session(); s.headers.update(UA)
 
@@ -65,9 +68,12 @@ for c in VOC['cats']:
         if key in TEXT:
             if not os.path.exists(path): draw_text(*TEXT[key], path); credits[key] = 'drawn'
             continue
-        k = PICKS.get(key)
-        if k is None or not cand.get(str(i)) or k >= len(cand[str(i)]): continue
-        cd = cand[str(i)][k]
+        if key in REDO_P and key in REDO_C and REDO_P[key] < len(REDO_C[key]):
+            cd = REDO_C[key][REDO_P[key]]
+        else:
+            k = PICKS.get(key)
+            if k is None or not cand.get(str(i)) or k >= len(cand[str(i)]): continue
+            cd = cand[str(i)][k]
         if credits.get(key) == cd['credit'] and os.path.exists(path): continue
         try:
             r = s.get(cd['url'], timeout=40); r.raise_for_status()

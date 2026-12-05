@@ -1,0 +1,65 @@
+body/2|human head profile silhouette
+body/9|human ear closeup
+body/12|child smiling mouth teeth
+body/13|lip balm
+body/18|sore throat scarf
+body/20|hand on shoulder
+body/27|doctor stethoscope chest patient
+body/28|stomach ache
+body/29|back pain
+body/32|stomach anatomy model
+body/33|hand cream skin
+body/37|knee bandage
+body/38|foot sand
+family/1|parents with baby
+family/20|uncle nephew
+family/26|groom suit wedding
+family/27|bride wedding dress
+family/30|grandmother portrait smiling
+family/31|elderly man portrait
+feelings/4|sad man
+feelings/9|homesick suitcase
+feelings/13|nervous biting nails
+jobs/0|workers uniforms
+jobs/9|shopkeeper
+jobs/15|engineer hard hat
+jobs/19|lawyer gavel
+jobs/22|apprentice carpenter
+house/10|basement stairs
+house/13|elevator doors
+house/29|neighbors talking
+food/6|milk bottle glass
+food/13|beef steak
+food/34|family dinner table
+clothes/3|dress shirt
+clothes/12|leather boots
+clothes/21|leather handbag
+city/10|tram germany
+work/1|manager office desk
+work/5|euro banknotes
+work/6|payslip salary
+work/10|job application letter
+work/15|senior craftsman
+work/24|Agentur fuer Arbeit
+school/15|answer check mark
+time/7|new year calendar
+time/24|summer beach umbrella
+weather/11|heat wave thermometer
+health/0|healthy fruit vegetables
+health/9|prescription pad
+health/14|man coughing
+health/15|blowing nose tissue
+health/16|sick tea blanket
+health/18|pollen allergy sneeze
+health/20|bandage wound
+health/24|doctor appointment calendar
+health/25|medical certificate
+shop/12|clothing size tag
+shop/13|fitting room store
+shop/16|kitchen scale
+shop/19|store return counter
+free/0|family picnic
+free/1|knitting hobby
+free/13|hiking group
+free/15|suitcase beach
+free/18|children birthday party

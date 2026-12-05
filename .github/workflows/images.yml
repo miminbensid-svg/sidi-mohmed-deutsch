@@ -6,6 +6,7 @@ on:
     paths:
       - 'tools/run.txt'
       - 'tools/picks.json'
+      - 'tools/picks_redo.json'
 
 permissions:
   contents: write
@@ -21,7 +22,8 @@ jobs:
           python-version: '3.12'
       - run: pip install requests pillow
       - name: Candidates
-        run: python tools/candidates.py $(cat tools/run.txt 2>/dev/null || true)
+        run: |
+          if [ "$(cat tools/run.txt)" = "redo" ]; then python tools/redo.py; else python tools/candidates.py $(cat tools/run.txt 2>/dev/null || true); fi
       - name: Download picks
         run: python tools/fetch_images.py
       - name: Commit
