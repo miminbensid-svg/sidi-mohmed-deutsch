@@ -40,7 +40,7 @@ class SmdApp extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: AppState.i,
         builder: (context, _) => MaterialApp(
-          title: 'Sidi Mohmed Deutsch',
+          title: 'Centre Aicha Priver',
           debugShowCheckedModeBanner: false,
           theme: _theme(Brightness.light),
           darkTheme: _theme(Brightness.dark),
@@ -95,7 +95,7 @@ class HomeScreen extends StatelessWidget {
           final done = AppState.i.tasksToday(tasks.length).where((b) => b).length;
           final tip = tips[DateTime.now().day % tips.length];
           return AppPage(
-            title: 'Sidi Mohmed Deutsch',
+            title: 'Centre Aicha Priver',
             actions: [
               IconButton(
                 tooltip: AppState.i.dark ? 'الوضع النهاري' : 'الوضع الليلي',
@@ -106,6 +106,7 @@ class HomeScreen extends StatelessWidget {
             ],
             children: [
               const LangReadyTip(),
+              Center(child: Image.asset('assets/icon/logo.png', width: 140, height: 140)),
               HeroCard(children: [
                 Text('برنامجك: من الصفر إلى B1 · مهام اليوم $done من ${tasks.length}', style: const TextStyle(color: Color(0xFFC9D2E8), fontSize: 13)),
                 const Text('تعلّم الألمانية من العربية، خطوة بخطوة', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
@@ -226,7 +227,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           AppCard(children: [
             const Text('سرعة النطق الافتراضية', style: TextStyle(fontWeight: FontWeight.w700)),
             const SpeedPills(),
-            BigButton('جرّب الصوت', outline: true, icon: Icons.volume_up_rounded, onPressed: () => Voice.say('Hallo! Willkommen bei Sidi Mohmed Deutsch.')),
+            BigButton('جرّب الصوت', outline: true, icon: Icons.volume_up_rounded, onPressed: () => Voice.say('Hallo! Willkommen im Centre Aicha.')),
             const Muted('إذا لم تسمع صوتاً: الإعدادات ← تحويل النص إلى كلام ← ثبّت اللغة الألمانية.'),
           ]),
         ]),

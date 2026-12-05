@@ -1,5 +1,5 @@
 name: sidi_mohmed_deutsch
-description: "Sidi Mohmed Deutsch - تعلم الألمانية من العربية"
+description: "Centre Aicha Priver - تعلم الألمانية من العربية"
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -23,11 +23,13 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/icon/logo.png
 
 flutter_launcher_icons:
   android: true
   ios: false
   image_path: "assets/icon/icon.png"
-  adaptive_icon_background: "#14213D"
+  adaptive_icon_background: "#FFFFFF"
   adaptive_icon_foreground: "assets/icon/foreground.png"
   min_sdk_android: 21
