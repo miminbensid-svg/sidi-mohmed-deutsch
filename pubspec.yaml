@@ -26,6 +26,7 @@ flutter:
   assets:
     - assets/icon/logo.png
     - assets/grammar.json
+    - assets/vocab.json
 
 flutter_launcher_icons:
   android: true
