@@ -2,16 +2,10 @@ name: Fetch vocabulary images
 
 on:
   workflow_dispatch:
-    inputs:
-      cats:
-        description: 'Categories (space separated), empty = all'
-        required: false
-        default: ''
   push:
     paths:
-      - 'tools/overrides.json'
-      - 'tools/fetch_images.py'
       - 'tools/run.txt'
+      - 'tools/picks.json'
 
 permissions:
   contents: write
@@ -19,18 +13,21 @@ permissions:
 jobs:
   images:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: pip install requests pillow
-      - name: Fetch images
-        run: python tools/fetch_images.py ${{ github.event.inputs.cats }} $(cat tools/run.txt 2>/dev/null || true)
-      - name: Commit images
+      - name: Candidates
+        run: python tools/candidates.py $(cat tools/run.txt 2>/dev/null || true)
+      - name: Download picks
+        run: python tools/fetch_images.py
+      - name: Commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add assets/img
+          git add tools/cand assets/img
           git commit -m "Update vocabulary images [skip ci]" || echo "nothing to commit"
-          git push
+          git pull --rebase -q && git push
