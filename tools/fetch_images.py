@@ -38,6 +38,18 @@ def draw_number(name, path):
     d.text(((512 - (b[2] - b[0])) / 2 - b[0], (512 - (b[3] - b[1])) / 2 - b[1]), t, font=f, fill='#F5B700')
     img.save(path, 'JPEG', quality=90)
 
+TEXT = {'time/14': ('Montag', 'Mo'), 'time/15': ('Dienstag', 'Di'), 'time/16': ('Mittwoch', 'Mi'), 'time/17': ('Donnerstag', 'Do'),
+        'time/18': ('Freitag', 'Fr'), 'time/19': ('Samstag', 'Sa'), 'time/20': ('Sonntag', 'So'), 'time/21': ('Wochenende', 'Sa+So'),
+        'weather/14': ('Grad', '25°')}
+def draw_text(big, small, path):
+    img = Image.new('RGB', (512, 512), '#FFFFFF'); d = ImageDraw.Draw(img)
+    d.rounded_rectangle((40, 40, 472, 472), 48, fill='#FFFFFF', outline='#D5DAE5', width=6)
+    d.rounded_rectangle((40, 40, 472, 150), 48, fill='#DD0000'); d.rectangle((40, 110, 472, 150), fill='#DD0000')
+    f = font(52); b = d.textbbox((0, 0), big, font=f); d.text(((512 - (b[2] - b[0])) / 2 - b[0], 70), big, font=f, fill='white')
+    f = font(170 if len(small) <= 3 else 120); b = d.textbbox((0, 0), small, font=f)
+    d.text(((512 - (b[2] - b[0])) / 2 - b[0], 310 - (b[3] - b[1]) / 2 - b[1]), small, font=f, fill='#14213D')
+    img.save(path, 'JPEG', quality=90)
+
 for c in VOC['cats']:
     cid = c['id']; os.makedirs(os.path.join(OUT, cid), exist_ok=True)
     cj = os.path.join(ROOT, 'tools', 'cand', cid + '.json')
@@ -49,6 +61,9 @@ for c in VOC['cats']:
             continue
         if cid == 'numbers':
             if not os.path.exists(path): draw_number(w['de'], path); credits[key] = 'drawn'
+            continue
+        if key in TEXT:
+            if not os.path.exists(path): draw_text(*TEXT[key], path); credits[key] = 'drawn'
             continue
         k = PICKS.get(key)
         if k is None or not cand.get(str(i)) or k >= len(cand[str(i)]): continue
