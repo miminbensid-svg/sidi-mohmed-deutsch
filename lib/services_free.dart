@@ -35,17 +35,28 @@ class FreeTranslate {
   }
 
   static String lastError = '';
+  static bool _ready = false;
+  static Future<void>? _downloading;
 
   /// يحاول الترجمة على الهاتف أولاً، وإذا فشلت يستعمل خدمة MyMemory المجانية عبر الإنترنت.
   static Future<String> translate(String text, {required bool arToDe}) async {
     try {
-      await download().timeout(const Duration(minutes: 3));
+      // لا ننتظر تحميل اللغتين: إذا لم تكونا محمّلتين نترجم عبر الإنترنت فوراً ونحمّلهما في الخلفية.
+      if (!_ready) {
+        _ready = await ready().timeout(const Duration(seconds: 3), onTimeout: () => false);
+        if (!_ready) {
+          _downloading ??= download().then<void>((_) {
+            _ready = true;
+          }, onError: (_) {}).whenComplete(() => _downloading = null);
+          return _online(text, arToDe: arToDe);
+        }
+      }
       final key = arToDe ? 'ar-de' : 'de-ar';
       final t = _cache[key] ??= OnDeviceTranslator(
         sourceLanguage: arToDe ? TranslateLanguage.arabic : TranslateLanguage.german,
         targetLanguage: arToDe ? TranslateLanguage.german : TranslateLanguage.arabic,
       );
-      final out = await t.translateText(text).timeout(const Duration(seconds: 30));
+      final out = await t.translateText(text).timeout(const Duration(seconds: 10));
       if (out.trim().isNotEmpty) return out;
       lastError = 'ML Kit: empty result';
     } catch (e) {
@@ -61,7 +72,7 @@ class FreeTranslate {
         'q': text,
         'langpair': arToDe ? 'ar|de' : 'de|ar',
       });
-      final res = await http.get(uri).timeout(const Duration(seconds: 20));
+      final res = await http.get(uri).timeout(const Duration(seconds: 12));
       if (res.statusCode == 200) {
         final body = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
         final t = '${(body['responseData'] as Map?)?['translatedText'] ?? ''}'.trim();
@@ -93,7 +104,7 @@ class FreeCheck {
       res = await http.post(
         Uri.parse('https://api.languagetool.org/v2/check'),
         body: {'text': text, 'language': lang, 'motherTongue': 'ar'},
-      ).timeout(const Duration(seconds: 20));
+      ).timeout(const Duration(seconds: 8));
     } catch (_) {
       return []; // بدون إنترنت: نتجاوز التصحيح بصمت
     }
@@ -274,7 +285,7 @@ class FreeExamples {
           'word_count_max': '14',
           'page': '$page',
         });
-        final res = await http.get(uri).timeout(const Duration(seconds: 15));
+        final res = await http.get(uri).timeout(const Duration(seconds: 10));
         if (res.statusCode != 200) return;
         final body = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
         for (final r in (body['results'] as List? ?? [])) {
@@ -294,18 +305,14 @@ class FreeExamples {
           if (ar == null) continue;
           seen.add(de);
           out.add({'de': de, 'ar': ar, 'pron': Translit.sentence(de)});
-          if (out.length >= 20) return;
         }
       } catch (_) {}
     }
 
     final exact = w.split(' ').map((t) => '=$t').join(' ');
-    for (var p = 1; p <= 3 && out.length < 20; p++) {
-      await fetch(exact, p);
-    }
-    for (var p = 1; p <= 2 && out.length < 20; p++) {
-      await fetch(w, p);
-    }
-    return out;
+    // الصفحات تُطلب في نفس الوقت بدل واحدة بعد الأخرى
+    await Future.wait([for (var p = 1; p <= 3; p++) fetch(exact, p)]);
+    if (out.length < 20) await Future.wait([fetch(w, 1), fetch(w, 2)]);
+    return out.take(20).toList();
   }
 }

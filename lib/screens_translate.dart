@@ -17,6 +17,7 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
   final input = TextEditingController();
   bool arToDe = true;
   bool busy = false;
+  bool loadingEx = false;
   bool listening = false;
   String? error;
   Map<String, dynamic>? result;
@@ -56,7 +57,20 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
       setState(() {
         result = r;
         lastInput = t;
+        loadingEx = r['needExamples'] == true;
       });
+      if (r['needExamples'] == true) {
+        FreeEngine.examplesFor('${r['german'] ?? ''}').then((ex) {
+          if (!mounted || !identical(result, r)) return;
+          setState(() {
+            r['examples'] = ex['examples'];
+            r['examplesSource'] = ex['examplesSource'];
+            loadingEx = false;
+          });
+        }).catchError((_) {
+          if (mounted) setState(() => loadingEx = false);
+        });
+      }
     } on AiError catch (e) {
       setState(() => error = e.message);
     } catch (e) {
@@ -173,6 +187,8 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
           ])
         else
           const Text('✓ لا توجد أخطاء في جملتك.', style: TextStyle(color: C.green, fontWeight: FontWeight.w600)),
+        if (loadingEx && ((r['examples'] as List?) ?? []).isEmpty)
+          const AppCard(children: [Row(children: [SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)), SizedBox(width: 10), Expanded(child: Text('كنجيب 20 جملة فيها الكلمة...'))])]),
         if (((r['examples'] as List?) ?? []).isNotEmpty) _examplesCard(context, r),
         if (verbs.isNotEmpty)
           AppCard(children: [

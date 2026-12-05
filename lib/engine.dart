@@ -4,52 +4,40 @@ import 'services.dart';
 import 'services_free.dart';
 
 class FreeEngine {
-  /// ترجمة + تصحيح + نطق + أفعال، مجاناً.
+  /// ترجمة + تصحيح + نطق + أفعال، مجاناً. الجمل (examples) تُجلب بعدها عبر [examplesFor].
   static Future<Map<String, dynamic>> translateFull(String text, {required bool arToDe}) async {
-    // 1) التصحيح (يحتاج إنترنت؛ إذا لم يتوفر نتجاوزه)
-    final matches = await FreeCheck.check(text, arToDe ? 'ar' : 'de-DE');
+    // التصحيح والترجمة يشتغلان في نفس الوقت
+    final checkF = FreeCheck.check(text, arToDe ? 'ar' : 'de-DE');
+    final transF = FreeTranslate.translate(text, arToDe: arToDe);
+    final matches = await checkF;
     final corrected = matches.isEmpty ? text : FreeCheck.apply(text, matches);
-
-    // 2) شرح الأخطاء بالعربية
-    final notes = <String>[];
-    for (final m in matches.take(6)) {
-      var msg = m.message;
-      if (!arToDe && msg.isNotEmpty) {
-        try {
-          msg = await FreeTranslate.translate(msg, arToDe: false);
-        } catch (_) {}
-      }
-      final fix = m.replacement == null ? '' : ' ← «${m.replacement}»';
-      notes.add('• «${m.original}»$fix: $msg');
+    var translation = await transF;
+    if (!arToDe && corrected != text) {
+      try {
+        translation = await FreeTranslate.translate(corrected, arToDe: false);
+      } catch (_) {}
     }
-
-    // 3) الترجمة على الهاتف
-    final translation = await FreeTranslate.translate(arToDe ? text : corrected, arToDe: arToDe);
     final german = arToDe ? translation : corrected;
 
-    // 4) 20 جملة بالكلمة عندما يكون المدخل كلمة أو كلمتين
-    final short = text.trim().split(RegExp(r'\s+')).length <= 3;
-    var examples = <Map<String, String>>[];
-    var source = '';
-    if (short) {
-      examples = await FreeExamples.forWord(german);
-      source = 'Tatoeba (CC BY 2.0 FR)';
-      if (examples.isEmpty) {
-        final v = findVerb(german.replaceAll(RegExp(r'[.!?]'), ''));
-        if (v != null) {
-          examples = [
-            for (final e in v.examples)
-              {'de': e.split('|')[0], 'ar': e.split('|')[1], 'pron': Translit.sentence(e.split('|')[0])}
-          ];
-          source = '';
-        }
-      }
-    }
+    // شرح الأخطاء بالعربية (كلها في نفس الوقت)
+    final notes = await Future.wait([
+      for (final m in matches.take(6))
+        () async {
+          var msg = m.message;
+          if (!arToDe && msg.isNotEmpty) {
+            try {
+              msg = await FreeTranslate.translate(msg, arToDe: false);
+            } catch (_) {}
+          }
+          final fix = m.replacement == null ? '' : ' ← «${m.replacement}»';
+          return '• «${m.original}»$fix: $msg';
+        }()
+    ]);
 
-    // 5) النطق والأفعال
     return {
-      'examples': examples,
-      'examplesSource': source,
+      'examples': <Map<String, String>>[],
+      'examplesSource': '',
+      'needExamples': text.trim().split(RegExp(r'\s+')).length <= 3,
       'translation': translation,
       'german': german,
       'pron': Translit.sentence(german),
@@ -62,6 +50,22 @@ class FreeEngine {
       ],
       'free': true,
     };
+  }
+
+  /// 20 جملة بالكلمة (تُعرض بعد ظهور الترجمة).
+  static Future<Map<String, dynamic>> examplesFor(String german) async {
+    var examples = await FreeExamples.forWord(german);
+    var source = 'Tatoeba (CC BY 2.0 FR)';
+    if (examples.isEmpty) {
+      final v = findVerb(german.replaceAll(RegExp(r'[.!?]'), ''));
+      if (v != null) {
+        examples = [
+          for (final e in v.examples) {'de': e.split('|')[0], 'ar': e.split('|')[1], 'pron': Translit.sentence(e.split('|')[0])}
+        ];
+      }
+      source = '';
+    }
+    return {'examples': examples, 'examplesSource': source};
   }
 
   /// تصحيح جملة ألمانية كتبها المتعلّم في تمرين الكتابة.
