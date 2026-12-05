@@ -58,7 +58,14 @@ const wordIcons = <String, IconData>{
   'fuss': Icons.do_not_step_rounded,
 };
 
-Widget wordPic(Map<String, dynamic> w, double size, Color color) {
+Widget wordPic(Map<String, dynamic> w, double size, Color color, {bool photo = true}) {
+  final img = w['img'];
+  if (photo && img is String && img.isNotEmpty) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: Image.asset(img, fit: BoxFit.cover, width: double.infinity, height: double.infinity, errorBuilder: (_, __, ___) => wordPic(w, size, color, photo: false)),
+    );
+  }
   final ic = wordIcons[w['icon']];
   if (ic != null) return Icon(ic, size: size, color: color);
   final de = '${w['de'] ?? '?'}';
@@ -170,18 +177,21 @@ class _CategoryScreenState extends State<CategoryScreen> {
     final w = list[sel.clamp(0, list.length - 1).toInt()];
     final art = '${w['art'] ?? 'der'}';
     final heroArt = art == 'der' ? C.derD : art == 'die' ? C.dieD : C.dasD;
+    final hasImg = w['img'] is String && '${w['img']}'.isNotEmpty;
     return AppPage(title: widget.title, children: [
       Muted('${widget.titleDe} · ${list.length} كلمة'),
       HeroCard(children: [
+        if (hasImg)
+          AspectRatio(aspectRatio: 1.25, child: ClipRRect(borderRadius: BorderRadius.circular(16), child: Image.asset('${w['img']}', fit: BoxFit.cover))),
         Row(children: [
-          Container(
+          if (!hasImg) Container(
             width: 96,
             height: 96,
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
             alignment: Alignment.center,
             child: wordPic(w, 60, C.navy),
           ),
-          const SizedBox(width: 14),
+          if (!hasImg) const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text.rich(
@@ -252,6 +262,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
             child: Container(
               decoration: BoxDecoration(color: C.soft(c), borderRadius: BorderRadius.circular(12)),
               alignment: Alignment.center,
+              clipBehavior: Clip.antiAlias,
               child: wordPic(w, 52, col),
             ),
           ),

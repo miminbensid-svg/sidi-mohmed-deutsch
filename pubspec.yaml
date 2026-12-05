@@ -27,6 +27,25 @@ flutter:
     - assets/icon/logo.png
     - assets/grammar.json
     - assets/vocab.json
+    - assets/img/body/
+    - assets/img/family/
+    - assets/img/feelings/
+    - assets/img/jobs/
+    - assets/img/house/
+    - assets/img/food/
+    - assets/img/clothes/
+    - assets/img/colors/
+    - assets/img/numbers/
+    - assets/img/animals/
+    - assets/img/nature/
+    - assets/img/city/
+    - assets/img/work/
+    - assets/img/school/
+    - assets/img/time/
+    - assets/img/weather/
+    - assets/img/health/
+    - assets/img/shop/
+    - assets/img/free/
 
 flutter_launcher_icons:
   android: true
