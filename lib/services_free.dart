@@ -243,3 +243,69 @@ class Translit {
     return b.toString();
   }
 }
+
+
+// ======================= 20 جملة بالكلمة (Tatoeba، مجاني) =======================
+class FreeExamples {
+  static const _skip = {'der', 'die', 'das', 'ein', 'eine', 'einen', 'den', 'dem', 'des', 'zu', 'sich'};
+
+  /// يجلب حتى 20 جملة ألمانية حقيقية فيها الكلمة، مع ترجمتها العربية، من Tatoeba.
+  static Future<List<Map<String, String>>> forWord(String word) async {
+    final w = word
+        .replaceAll(RegExp(r'[.,!?;:„“"()]'), ' ')
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((t) => t.isNotEmpty && !_skip.contains(t.toLowerCase()))
+        .join(' ');
+    if (w.isEmpty) return [];
+    final out = <Map<String, String>>[];
+    final seen = <String>{};
+
+    Future<void> fetch(String q, int page) async {
+      try {
+        final uri = Uri.https('tatoeba.org', '/en/api_v0/search', {
+          'from': 'deu',
+          'to': 'ara',
+          'query': q,
+          'orphans': 'no',
+          'unapproved': 'no',
+          'sort': 'words',
+          'word_count_min': '4',
+          'word_count_max': '14',
+          'page': '$page',
+        });
+        final res = await http.get(uri).timeout(const Duration(seconds: 15));
+        if (res.statusCode != 200) return;
+        final body = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+        for (final r in (body['results'] as List? ?? [])) {
+          final de = '${r['text'] ?? ''}'.trim();
+          if (de.isEmpty || seen.contains(de)) continue;
+          String? ar;
+          for (final group in (r['translations'] as List? ?? [])) {
+            if (group is! List) continue;
+            for (final t in group) {
+              if (t is Map && t['lang'] == 'ara') {
+                ar = '${t['text']}';
+                break;
+              }
+            }
+            if (ar != null) break;
+          }
+          if (ar == null) continue;
+          seen.add(de);
+          out.add({'de': de, 'ar': ar, 'pron': Translit.sentence(de)});
+          if (out.length >= 20) return;
+        }
+      } catch (_) {}
+    }
+
+    final exact = w.split(' ').map((t) => '=$t').join(' ');
+    for (var p = 1; p <= 3 && out.length < 20; p++) {
+      await fetch(exact, p);
+    }
+    for (var p = 1; p <= 2 && out.length < 20; p++) {
+      await fetch(w, p);
+    }
+    return out;
+  }
+}

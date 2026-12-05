@@ -27,8 +27,29 @@ class FreeEngine {
     final translation = await FreeTranslate.translate(arToDe ? text : corrected, arToDe: arToDe);
     final german = arToDe ? translation : corrected;
 
-    // 4) النطق والأفعال
+    // 4) 20 جملة بالكلمة عندما يكون المدخل كلمة أو كلمتين
+    final short = text.trim().split(RegExp(r'\s+')).length <= 3;
+    var examples = <Map<String, String>>[];
+    var source = '';
+    if (short) {
+      examples = await FreeExamples.forWord(german);
+      source = 'Tatoeba (CC BY 2.0 FR)';
+      if (examples.isEmpty) {
+        final v = findVerb(german.replaceAll(RegExp(r'[.!?]'), ''));
+        if (v != null) {
+          examples = [
+            for (final e in v.examples)
+              {'de': e.split('|')[0], 'ar': e.split('|')[1], 'pron': Translit.sentence(e.split('|')[0])}
+          ];
+          source = '';
+        }
+      }
+    }
+
+    // 5) النطق والأفعال
     return {
+      'examples': examples,
+      'examplesSource': source,
       'translation': translation,
       'german': german,
       'pron': Translit.sentence(german),

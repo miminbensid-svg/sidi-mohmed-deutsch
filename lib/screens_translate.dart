@@ -27,6 +27,7 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
 
   Future<void> translate() async {
     final t = input.text.trim();
+    final short = t.split(RegExp(r'\s+')).length <= 3;
     if (t.isEmpty) {
       toast(context, 'اكتب نصاً أولاً.');
       return;
@@ -49,7 +50,8 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
           '"hasErrors" (true if the input text has spelling or grammar mistakes), '
           '"corrected" (the corrected input text in its own language, or ""), '
           '"explanation" (short explanation of each mistake in Arabic, or ""), '
-          '"verbs" (array of {"inf": German infinitive, "ar": Arabic meaning, "pron": infinitive in Arabic letters with harakat} for each verb in the German sentence).')
+          '"verbs" (array of {"inf": German infinitive, "ar": Arabic meaning, "pron": infinitive in Arabic letters with harakat} for each verb in the German sentence), '
+          '"examples" (array of ${short ? 'exactly 20' : '0'} objects {"de": a short natural everyday German sentence (A1–B1) using the German word, "ar": Arabic translation, "pron": the German sentence in Arabic letters with harakat}).')
           : await FreeEngine.translateFull(t, arToDe: arToDe);
       setState(() {
         result = r;
@@ -81,6 +83,18 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
       return;
     }
     setState(() => listening = true);
+  }
+
+  Widget _examplesCard(BuildContext context, Map<String, dynamic> r) {
+    final ex = (r['examples'] as List).cast<Map>();
+    final word = '${r['german'] ?? ''}'.replaceAll(RegExp(r'[.!?]'), '');
+    final src = '${r['examplesSource'] ?? ''}';
+    return AppCard(children: [
+      Text('${ex.length} جملة فيها «$word»', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+      if (src.isNotEmpty) Muted('جمل حقيقية من $src'),
+      BigButton('استمع إلى كل الجمل', amber: true, icon: Icons.volume_up_rounded, onPressed: () => Voice.say(ex.map((e) => e['de']).join(' … '))),
+      for (var i = 0; i < ex.length; i++) ExampleRow('${ex[i]['de'] ?? ''}', '${ex[i]['ar'] ?? ''}', '${ex[i]['pron'] ?? ''}', number: i + 1),
+    ]);
   }
 
   @override
@@ -159,6 +173,7 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
           ])
         else
           const Text('✓ لا توجد أخطاء في جملتك.', style: TextStyle(color: C.green, fontWeight: FontWeight.w600)),
+        if (((r['examples'] as List?) ?? []).isNotEmpty) _examplesCard(context, r),
         if (verbs.isNotEmpty)
           AppCard(children: [
             const Text('الأفعال في هذه الجملة', style: TextStyle(fontWeight: FontWeight.w700)),
